@@ -217,13 +217,19 @@ class CacheEngine(
         }
     }
 
-    fun incrementalUpdateComments(bvid: String, settings: AppSettings) {
+    fun incrementalUpdateComments(
+        bvid: String,
+        settings: AppSettings,
+        targetMainCommentLimit: Int
+    ): Boolean {
+        // Do not let a comment refresh silently cancel another cache/update job for this video.
+        if (runningJobs[bvid]?.isActive == true) return false
         val opts = CacheRequestOptions(
             bvid = bvid,
             audioOnly = false,
             cacheComments = true,
             commentMode = settings.defaultCommentMode,
-            maxMainComments = settings.defaultMaxComments,
+            maxMainComments = targetMainCommentLimit.coerceAtLeast(0),
             cacheSubReplies = settings.cacheSubReplies,
             cacheCommentImages = settings.cacheCommentImages,
             cacheAvatarsAndEmotes = settings.cacheAvatarsAndEmotes,
@@ -232,6 +238,7 @@ class CacheEngine(
             incrementalCommentsOnly = true
         )
         enqueue(opts)
+        return true
     }
 
     fun deleteCache(bvid: String) {

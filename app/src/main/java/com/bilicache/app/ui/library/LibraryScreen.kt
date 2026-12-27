@@ -75,6 +75,7 @@ import com.bilicache.app.data.cache.ActiveTaskState
 import com.bilicache.app.data.db.CachedVideoEntity
 import com.bilicache.app.data.model.CacheStatus
 import com.bilicache.app.ui.components.BiliTagPill
+import com.bilicache.app.ui.components.IncrementalCommentUpdateDialog
 import com.bilicache.app.ui.components.buildThumbRequest
 import com.bilicache.app.ui.components.rememberAudioExportController
 import com.bilicache.app.ui.components.rememberBackupTransferController
@@ -101,6 +102,7 @@ fun LibraryScreen(
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(LibraryFilter.ALL) }
     var deleteTarget by remember { mutableStateOf<CachedVideoEntity?>(null) }
+    var commentUpdateTarget by remember { mutableStateOf<CachedVideoEntity?>(null) }
     val backupController = rememberBackupTransferController(container)
     val mp4ExportController = rememberMp4ExportController(container)
     val audioExportController = rememberAudioExportController(container)
@@ -283,8 +285,11 @@ fun LibraryScreen(
                         onPause = { container.cacheEngine.pause(video.bvid) },
                         onResume = { container.cacheEngine.resume(video.bvid) },
                         onUpdateComments = {
-                            container.cacheEngine.incrementalUpdateComments(video.bvid, settings)
-                            Toast.makeText(context, "开始增量更新评论区...", Toast.LENGTH_SHORT).show()
+                            if (activeTasks.containsKey(video.bvid)) {
+                                Toast.makeText(context, "该视频当前有任务正在运行，请稍后再更新评论", Toast.LENGTH_SHORT).show()
+                            } else {
+                                commentUpdateTarget = video
+                            }
                         },
                         onExportMp4 = { mp4ExportController.exportVideo(video) },
                         onExportAudio = { audioExportController.exportAudio(video) },
@@ -331,6 +336,30 @@ fun LibraryScreen(
                 TextButton(onClick = { deleteTarget = null }) {
                     Text("取消")
                 }
+            }
+        )
+    }
+
+    commentUpdateTarget?.let { target ->
+        IncrementalCommentUpdateDialog(
+            initialLimit = settings.defaultMaxComments,
+            onDismissRequest = { commentUpdateTarget = null },
+            onConfirm = { targetMainCommentLimit ->
+                if (activeTasks.containsKey(target.bvid)) {
+                    Toast.makeText(context, "该视频当前有任务正在运行，请稍后再更新评论", Toast.LENGTH_SHORT).show()
+                } else {
+                    val started = container.cacheEngine.incrementalUpdateComments(
+                        bvid = target.bvid,
+                        settings = settings,
+                        targetMainCommentLimit = targetMainCommentLimit
+                    )
+                    Toast.makeText(
+                        context,
+                        if (started) "开始联网增量更新评论区..." else "该视频当前有任务正在运行，请稍后再更新评论",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                commentUpdateTarget = null
             }
         )
     }

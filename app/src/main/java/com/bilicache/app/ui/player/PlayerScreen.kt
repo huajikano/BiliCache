@@ -158,7 +158,9 @@ import com.bilicache.app.ui.comments.FullScreenImageViewerDialog
 import com.bilicache.app.ui.comments.SubReplyDetailPanel
 import com.bilicache.app.data.cache.Mp4ExportSource
 import com.bilicache.app.data.cache.PlaybackEndBehavior
+import com.bilicache.app.data.cache.VideoOpenMode
 import com.bilicache.app.ui.components.BiliTagPill
+import com.bilicache.app.ui.components.IncrementalCommentUpdateDialog
 import com.bilicache.app.ui.components.buildThumbRequest
 import com.bilicache.app.ui.components.rememberBackupTransferController
 import com.bilicache.app.ui.components.rememberMp4ExportController
@@ -414,6 +416,7 @@ fun PlayerScreen(
     var rawDanmakus by remember { mutableStateOf<List<DanmakuItem>>(emptyList()) }
     var showDanmaku by remember { mutableStateOf(settings.showDanmakuByDefault) }
     var showDanmakuSettings by remember { mutableStateOf(false) }
+    var showIncrementalCommentUpdateDialog by remember { mutableStateOf(false) }
     LaunchedEffect(activeDanmakuPath) {
         rawDanmakus = if (activeDanmakuPath.isNotBlank() && File(activeDanmakuPath).exists()) {
             withContext(Dispatchers.Default) {
@@ -490,7 +493,15 @@ fun PlayerScreen(
     var isLongPress2x by remember { mutableStateOf(false) }
     var speedBeforeLongPress by remember { mutableFloatStateOf(1.0f) }
     var seekRevision by remember { mutableIntStateOf(0) }
-    var viewMode by remember { mutableStateOf(PlayerViewMode.STANDARD) }
+    var viewMode by remember(bvid) {
+        mutableStateOf(
+            if (settings.videoOpenMode == VideoOpenMode.PORTRAIT) {
+                PlayerViewMode.PORTRAIT_FULL
+            } else {
+                PlayerViewMode.STANDARD
+            }
+        )
+    }
     var transformState by remember { mutableStateOf(VideoTransformState()) }
     var isTransformingVideo by remember { mutableStateOf(false) }
     var showVerticalComments by remember { mutableStateOf(false) }
@@ -808,7 +819,7 @@ fun PlayerScreen(
         }
     }
 
-    DisposableEffect(exoPlayer, activeBvid, settings.autoVerticalModeForPortrait) {
+    DisposableEffect(exoPlayer, activeBvid, settings.videoOpenMode) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
@@ -883,12 +894,13 @@ fun PlayerScreen(
                 }
                 if (autoModeAppliedBvid != activeBvid && videoSize.width > 0 && videoSize.height > 0) {
                     autoModeAppliedBvid = activeBvid
-                    if (
-                        PortraitModeHelper.isPortraitAspect(videoSize.width, videoSize.height) &&
-                        viewMode == PlayerViewMode.STANDARD &&
-                        settings.autoVerticalModeForPortrait
-                    ) {
-                        viewMode = PlayerViewMode.PORTRAIT_FULL
+                    val initialMode = PortraitModeHelper.initialModeForVideo(
+                        width = videoSize.width,
+                        height = videoSize.height,
+                        openMode = settings.videoOpenMode
+                    )
+                    if (viewMode == PlayerViewMode.STANDARD && initialMode == PlayerViewMode.PORTRAIT_FULL) {
+                        viewMode = initialMode
                         controlsVisible = true
                     }
                 }
@@ -1051,10 +1063,11 @@ fun PlayerScreen(
     val onOpenImageGallery: (List<CommentPicture>, Int) -> Unit = remember {
         { pics, idx -> galleryState = pics to idx }
     }
-    val onIncrementalRefreshComments = remember(activeBvid, settings, context) {
-        {
-            container.cacheEngine.incrementalUpdateComments(activeBvid, settings)
-            Toast.makeText(context, "开始联网增量更新评论区...", Toast.LENGTH_SHORT).show()
+    val onRequestIncrementalCommentUpdate: () -> Unit = {
+        if (activeTasks.containsKey(activeBvid)) {
+            Toast.makeText(context, "该视频当前有任务正在运行，请稍后再更新评论", Toast.LENGTH_SHORT).show()
+        } else {
+            showIncrementalCommentUpdateDialog = true
         }
     }
 
@@ -1602,7 +1615,7 @@ fun PlayerScreen(
                             onTimestampClick = seekToTimestamp,
                             onOpenSubReplies = onOpenSubReplies,
                             onOpenImageGallery = onOpenImageGallery,
-                            onIncrementalRefresh = onIncrementalRefreshComments
+                            onIncrementalRefresh = onRequestIncrementalCommentUpdate
                         )
                     }
                 }
@@ -1718,8 +1731,7 @@ fun PlayerScreen(
                                             }
                                         },
                                         onIncrementalUpdateComments = {
-                                            container.cacheEngine.incrementalUpdateComments(activeBvid, settings)
-                                            Toast.makeText(context, "开始联网增量更新评论区...", Toast.LENGTH_SHORT).show()
+                                            onRequestIncrementalCommentUpdate()
                                         },
                                         onEnterPortraitFull = {
                                             showVerticalComments = false
@@ -1739,7 +1751,7 @@ fun PlayerScreen(
                                     onTimestampClick = seekToTimestamp,
                                     onOpenSubReplies = onOpenSubReplies,
                                     onOpenImageGallery = onOpenImageGallery,
-                                    onIncrementalRefresh = onIncrementalRefreshComments
+                                    onIncrementalRefresh = onRequestIncrementalCommentUpdate
                                 )
                             }
                         }
@@ -1788,6 +1800,30 @@ fun PlayerScreen(
             initialIndex = idx,
             mediaCache = container.mediaCacheManager,
             onDismiss = { galleryState = null }
+        )
+    }
+
+    if (showIncrementalCommentUpdateDialog) {
+        IncrementalCommentUpdateDialog(
+            initialLimit = settings.defaultMaxComments,
+            onDismissRequest = { showIncrementalCommentUpdateDialog = false },
+            onConfirm = { targetMainCommentLimit ->
+                if (activeTasks.containsKey(activeBvid)) {
+                    Toast.makeText(context, "该视频当前有任务正在运行，请稍后再更新评论", Toast.LENGTH_SHORT).show()
+                } else {
+                    val started = container.cacheEngine.incrementalUpdateComments(
+                        bvid = activeBvid,
+                        settings = settings,
+                        targetMainCommentLimit = targetMainCommentLimit
+                    )
+                    Toast.makeText(
+                        context,
+                        if (started) "开始联网增量更新评论区..." else "该视频当前有任务正在运行，请稍后再更新评论",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                showIncrementalCommentUpdateDialog = false
+            }
         )
     }
 }

@@ -88,6 +88,7 @@ import com.bilicache.app.data.api.BiliCookieStore
 import com.bilicache.app.data.cache.PortraitActionBarStyle
 import com.bilicache.app.data.cache.PlaybackEndBehavior
 import com.bilicache.app.data.cache.ThemeMode
+import com.bilicache.app.data.cache.VideoOpenMode
 import com.bilicache.app.data.model.BiliUserInfo
 import com.bilicache.app.ui.components.MAIN_COMMENT_LIMIT_PRESET_VALUES
 import com.bilicache.app.ui.components.MainCommentLimitSelector
@@ -344,9 +345,21 @@ fun ProfileScreen(container: AppContainer) {
                 SettingSwitch("播放时默认开启离线弹幕", settings.showDanmakuByDefault) { v ->
                     container.settingsStore.update { it.copy(showDanmakuByDefault = v) }
                 }
-                SettingSwitch("竖屏视频自动进入竖屏播放模式", settings.autoVerticalModeForPortrait) { v ->
-                    container.settingsStore.update { it.copy(autoVerticalModeForPortrait = v) }
+                Text("点击缓存视频后的播放入口", fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    VideoOpenMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = settings.videoOpenMode == mode,
+                            onClick = { container.settingsStore.update { it.copy(videoOpenMode = mode) } },
+                            label = { Text(mode.label, fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = BiliPink
+                            )
+                        )
+                    }
                 }
+                Text(settings.videoOpenMode.description, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("竖屏播放操作栏", fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PortraitActionBarStyle.entries.forEach { style ->

@@ -2,6 +2,7 @@ package com.bilicache.app.ui.components
 
 import com.bilicache.app.data.cache.AppSettings
 import com.bilicache.app.data.cache.CacheEngine
+import com.bilicache.app.data.cache.VideoOpenMode
 import com.bilicache.app.data.model.CacheRequestOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +31,7 @@ class MainCommentLimitTest {
         assertEquals(100, AppSettings().defaultMaxComments)
         assertEquals(100, CacheRequestOptions(bvid = "BV1xx411c7mD").maxMainComments)
         assertTrue(AppSettings().defaultMaxComments in MAIN_COMMENT_LIMIT_PRESET_VALUES)
+        assertEquals(VideoOpenMode.AUTO, AppSettings().videoOpenMode)
     }
 
     @Test

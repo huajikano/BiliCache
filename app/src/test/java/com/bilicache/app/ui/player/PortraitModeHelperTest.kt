@@ -1,6 +1,7 @@
 package com.bilicache.app.ui.player
 
 import com.bilicache.app.data.cache.PlaybackEndBehavior
+import com.bilicache.app.data.cache.VideoOpenMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -20,18 +21,22 @@ class PortraitModeHelperTest {
     }
 
     @Test
-    fun `initialModeForVideo auto-enters PORTRAIT_FULL only when enabled and video is vertical`() {
+    fun `initialModeForVideo honors automatic, homepage, and forced portrait preferences`() {
         assertEquals(
             PlayerViewMode.PORTRAIT_FULL,
-            PortraitModeHelper.initialModeForVideo(1080, 1920, autoVerticalEnabled = true)
+            PortraitModeHelper.initialModeForVideo(1080, 1920, VideoOpenMode.AUTO)
         )
         assertEquals(
             PlayerViewMode.STANDARD,
-            PortraitModeHelper.initialModeForVideo(1080, 1920, autoVerticalEnabled = false)
+            PortraitModeHelper.initialModeForVideo(1920, 1080, VideoOpenMode.AUTO)
         )
         assertEquals(
             PlayerViewMode.STANDARD,
-            PortraitModeHelper.initialModeForVideo(1920, 1080, autoVerticalEnabled = true)
+            PortraitModeHelper.initialModeForVideo(1080, 1920, VideoOpenMode.STANDARD)
+        )
+        assertEquals(
+            PlayerViewMode.PORTRAIT_FULL,
+            PortraitModeHelper.initialModeForVideo(1920, 1080, VideoOpenMode.PORTRAIT)
         )
     }
 

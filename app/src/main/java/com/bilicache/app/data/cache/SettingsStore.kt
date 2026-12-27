@@ -19,6 +19,12 @@ enum class PortraitActionBarStyle(val label: String) {
     SIDE("侧栏")
 }
 
+enum class VideoOpenMode(val label: String, val description: String) {
+    AUTO("自动", "竖屏视频自动进入竖屏播放，其他视频进入播放主页"),
+    STANDARD("播放主页", "点击视频后先显示简介与评论页面"),
+    PORTRAIT("竖屏播放", "点击视频后直接进入沉浸竖屏播放器")
+}
+
 enum class DanmakuDensity(val label: String, val lineSpacing: Float, val maxVisible: Int) {
     SPARSE("稀疏", 1.48f, 24),
     NORMAL("适中", 1.24f, 50),
@@ -119,7 +125,7 @@ data class AppSettings(
     val cacheDanmaku: Boolean = true,
     val safeThrottle: Boolean = true,
     val showDanmakuByDefault: Boolean = true,
-    val autoVerticalModeForPortrait: Boolean = true,
+    val videoOpenMode: VideoOpenMode = VideoOpenMode.AUTO,
     val portraitActionBarStyle: PortraitActionBarStyle = PortraitActionBarStyle.BOTTOM,
     val playbackEndBehavior: PlaybackEndBehavior = PlaybackEndBehavior.LOOP,
     val danmakuConfig: DanmakuConfig = DanmakuConfig()
@@ -157,6 +163,8 @@ class SettingsStore(context: Context) {
             "portraitActionBarStyle",
             PortraitActionBarStyle.BOTTOM.name
         ) ?: PortraitActionBarStyle.BOTTOM.name
+        val legacyAutoVerticalMode = prefs.getBoolean("autoVerticalModeForPortrait", true)
+        val videoOpenModeStr = prefs.getString("videoOpenMode", null)
         val endBehavior = if (endBehaviorStr != null) {
             runCatching { PlaybackEndBehavior.valueOf(endBehaviorStr) }.getOrDefault(PlaybackEndBehavior.LOOP)
         } else if (prefs.getBoolean("autoReplay", true)) {
@@ -182,7 +190,9 @@ class SettingsStore(context: Context) {
             cacheDanmaku = prefs.getBoolean("cacheDanmaku", true),
             safeThrottle = prefs.getBoolean("safeThrottle", true),
             showDanmakuByDefault = prefs.getBoolean("showDanmakuByDefault", true),
-            autoVerticalModeForPortrait = prefs.getBoolean("autoVerticalModeForPortrait", true),
+            videoOpenMode = videoOpenModeStr?.let { stored ->
+                runCatching { VideoOpenMode.valueOf(stored) }.getOrNull()
+            } ?: if (legacyAutoVerticalMode) VideoOpenMode.AUTO else VideoOpenMode.STANDARD,
             portraitActionBarStyle = runCatching {
                 PortraitActionBarStyle.valueOf(actionBarStyleStr)
             }.getOrDefault(PortraitActionBarStyle.BOTTOM),
@@ -210,7 +220,7 @@ class SettingsStore(context: Context) {
             .putBoolean("cacheDanmaku", next.cacheDanmaku)
             .putBoolean("safeThrottle", next.safeThrottle)
             .putBoolean("showDanmakuByDefault", next.showDanmakuByDefault)
-            .putBoolean("autoVerticalModeForPortrait", next.autoVerticalModeForPortrait)
+            .putString("videoOpenMode", next.videoOpenMode.name)
             .putString("portraitActionBarStyle", next.portraitActionBarStyle.name)
             .putString("playbackEndBehavior", next.playbackEndBehavior.name)
             .putBoolean("autoReplay", next.playbackEndBehavior == PlaybackEndBehavior.LOOP)

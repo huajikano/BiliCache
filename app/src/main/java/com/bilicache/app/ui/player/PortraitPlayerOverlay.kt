@@ -96,6 +96,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import coil.compose.AsyncImage
 import com.bilicache.app.data.cache.PlaybackEndBehavior
 import com.bilicache.app.data.cache.PortraitActionBarStyle
+import com.bilicache.app.data.cache.VideoOpenMode
 import com.bilicache.app.data.db.CachedVideoEntity
 import com.bilicache.app.ui.components.buildThumbRequest
 import com.bilicache.app.ui.theme.BiliPink
@@ -145,12 +146,16 @@ internal object PortraitModeHelper {
     fun initialModeForVideo(
         width: Int,
         height: Int,
-        autoVerticalEnabled: Boolean
+        openMode: VideoOpenMode
     ): PlayerViewMode {
-        return if (autoVerticalEnabled && isPortraitAspect(width, height)) {
-            PlayerViewMode.PORTRAIT_FULL
-        } else {
-            PlayerViewMode.STANDARD
+        return when (openMode) {
+            VideoOpenMode.AUTO -> if (isPortraitAspect(width, height)) {
+                PlayerViewMode.PORTRAIT_FULL
+            } else {
+                PlayerViewMode.STANDARD
+            }
+            VideoOpenMode.STANDARD -> PlayerViewMode.STANDARD
+            VideoOpenMode.PORTRAIT -> PlayerViewMode.PORTRAIT_FULL
         }
     }
 
